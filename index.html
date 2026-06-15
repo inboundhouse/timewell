@@ -35,6 +35,7 @@
       <p>Choose your window, name your intention, and let the rest wait.</p>
     </section>
 
+    <div class="workspace-grid">
     <section class="timer-card" aria-label="Timer">
       <div class="mode-switch" role="tablist" aria-label="Timer mode">
         <button class="mode-button active" data-mode="focus" role="tab" aria-selected="true">Focus</button>
@@ -72,10 +73,19 @@
           <span class="section-kicker">Your rhythm</span>
           <h2>Today’s time log</h2>
         </div>
-        <div class="total-badge"><strong id="totalTime">0m</strong><span>logged today</span></div>
+      </div>
+      <div class="time-summary" aria-label="Today's tracked time summary">
+        <div class="summary-item total"><strong id="totalTime">0m</strong><span id="sessionCount">Total · 0 sessions</span></div>
+        <div class="summary-item focus"><strong id="focusTime">0m</strong><span>Focus</span></div>
+        <div class="summary-item rest"><strong id="restTime">0m</strong><span>Rest</span></div>
+      </div>
+      <div class="log-tools">
+        <button class="tool-button" id="manualLogButton" type="button">+ Log time</button>
+        <button class="tool-button" id="saveReceiptButton" type="button">Save receipt ↓</button>
       </div>
       <div class="log-list" id="logList"></div>
     </section>
+    </div>
   </main>
 
   <template id="emptyLogTemplate">
@@ -88,6 +98,19 @@
   </template>
 
   <div class="toast" id="toast" role="status"></div>
+
+  <dialog class="manual-dialog" id="manualDialog">
+    <form method="dialog" id="manualLogForm">
+      <div class="dialog-heading">
+        <div><span class="section-kicker">Manual entry</span><h2>Log time</h2></div>
+        <button class="dialog-close" id="manualDialogClose" aria-label="Close" type="button">×</button>
+      </div>
+      <label class="dialog-field"><span>What did you work on?</span><input id="manualActivity" type="text" maxlength="100" placeholder="e.g. Client work — Brand 1" required></label>
+      <label class="dialog-field"><span>Minutes</span><input id="manualMinutes" type="number" min="1" max="1440" value="30" required></label>
+      <label class="dialog-field"><span>Type</span><select id="manualMode"><option value="focus">Focus</option><option value="rest">Rest</option></select></label>
+      <button class="primary-button dialog-submit" id="manualSubmit" value="default" type="submit">Add to today’s log</button>
+    </form>
+  </dialog>
   <script src="app.js"></script>
 </body>
 </html>

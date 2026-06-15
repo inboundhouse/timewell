@@ -1,5 +1,6 @@
 const presets = {
   focus: [
+    { label: "15 min", minutes: 15 },
     { label: "30 min", minutes: 30 },
     { label: "45 min", minutes: 45 },
     { label: "1 hr 30", minutes: 90 }
@@ -14,11 +15,10 @@ const presets = {
 const state = {
   mode: "focus",
   selectedMinutes: { focus: 30, rest: 15 },
-  remainingSeconds: 30 * 60,
-  totalSeconds: 30 * 60,
-  elapsedSeconds: 0,
-  running: false,
-  endTime: null,
+  timers: {
+    focus: { remainingSeconds: 30 * 60, totalSeconds: 30 * 60, elapsedSeconds: 0, running: false, endTime: null },
+    rest: { remainingSeconds: 15 * 60, totalSeconds: 15 * 60, elapsedSeconds: 0, running: false, endTime: null }
+  },
   interval: null,
   soundOn: localStorage.getItem("timewell-sound") !== "off",
   logs: JSON.parse(localStorage.getItem("timewell-logs") || "[]")
@@ -31,6 +31,7 @@ const startButton = $("#startButton");
 const progressBar = $("#progressBar");
 const activityInput = $("#activityInput");
 const soundToggle = $("#soundToggle");
+const timer = () => state.timers[state.mode];
 
 function formatClock(seconds) {
   const mins = Math.floor(Math.max(seconds, 0) / 60);
@@ -54,37 +55,36 @@ function renderPresets() {
 }
 
 function renderTimer() {
-  display.textContent = formatClock(state.remainingSeconds);
-  document.title = state.running ? `${formatClock(state.remainingSeconds)} · ${state.mode === "focus" ? "Focus" : "Rest"}` : "Timewell — Focus Timer";
-  const progress = state.totalSeconds ? (state.elapsedSeconds / state.totalSeconds) * 100 : 0;
+  const current = timer();
+  display.textContent = formatClock(current.remainingSeconds);
+  document.title = current.running ? `${formatClock(current.remainingSeconds)} · ${state.mode === "focus" ? "Focus" : "Rest"}` : "Timewell — Focus Timer";
+  const progress = current.totalSeconds ? (current.elapsedSeconds / current.totalSeconds) * 100 : 0;
   progressBar.style.width = `${Math.min(progress, 100)}%`;
-  startButton.innerHTML = state.running
+  startButton.innerHTML = current.running
     ? "<span>Pause</span><span class='play-icon'>Ⅱ</span>"
-    : `<span>${state.elapsedSeconds ? "Continue" : `Start ${state.mode}`}</span><span class="play-icon">▶</span>`;
-  statusText.textContent = state.running
+    : `<span>${current.elapsedSeconds ? "Continue" : `Start ${state.mode}`}</span><span class="play-icon">▶</span>`;
+  statusText.textContent = current.running
     ? (state.mode === "focus" ? "Focus in progress" : "Resting in progress")
-    : (state.elapsedSeconds ? "Paused — your time is held" : "Ready when you are");
+    : (current.elapsedSeconds ? "Paused — your time is held" : "Ready when you are");
 }
 
 function selectDuration(minutes) {
-  if ((state.running || state.elapsedSeconds > 0) && !confirm("Change duration and reset the current timer?")) return;
+  const current = timer();
+  if ((current.running || current.elapsedSeconds > 0) && !confirm("Change duration and reset this timer?")) return;
   stopInterval();
   state.selectedMinutes[state.mode] = minutes;
-  state.totalSeconds = minutes * 60;
-  state.remainingSeconds = state.totalSeconds;
-  state.elapsedSeconds = 0;
+  current.totalSeconds = minutes * 60;
+  current.remainingSeconds = current.totalSeconds;
+  current.elapsedSeconds = 0;
   renderPresets();
   renderTimer();
 }
 
 function switchMode(mode) {
   if (mode === state.mode) return;
-  if ((state.running || state.elapsedSeconds > 0) && !confirm("Switch modes and reset the current timer?")) return;
+  syncTime();
   stopInterval();
   state.mode = mode;
-  state.totalSeconds = state.selectedMinutes[mode] * 60;
-  state.remainingSeconds = state.totalSeconds;
-  state.elapsedSeconds = 0;
   document.body.classList.toggle("rest-mode", mode === "rest");
   document.querySelectorAll(".mode-button").forEach(button => {
     const active = button.dataset.mode === mode;
@@ -96,13 +96,14 @@ function switchMode(mode) {
 }
 
 function startTimer() {
-  if (state.running) {
+  const current = timer();
+  if (current.running) {
     pauseTimer();
     return;
   }
   playSound("start");
-  state.running = true;
-  state.endTime = Date.now() + state.remainingSeconds * 1000;
+  current.running = true;
+  current.endTime = Date.now() + current.remainingSeconds * 1000;
   state.interval = setInterval(tick, 250);
   renderTimer();
 }
@@ -114,60 +115,66 @@ function pauseTimer() {
 }
 
 function stopInterval() {
+  const current = timer();
   clearInterval(state.interval);
   state.interval = null;
-  state.running = false;
-  state.endTime = null;
+  current.running = false;
+  current.endTime = null;
 }
 
 function syncTime() {
-  if (!state.running) return;
-  state.remainingSeconds = Math.max(0, Math.ceil((state.endTime - Date.now()) / 1000));
-  state.elapsedSeconds = state.totalSeconds - state.remainingSeconds;
+  const current = timer();
+  if (!current.running) return;
+  current.remainingSeconds = Math.max(0, Math.ceil((current.endTime - Date.now()) / 1000));
+  current.elapsedSeconds = current.totalSeconds - current.remainingSeconds;
 }
 
 function tick() {
   syncTime();
   renderTimer();
-  if (state.remainingSeconds <= 0) completeTimer();
+  if (timer().remainingSeconds <= 0) completeTimer();
 }
 
 function resetTimer() {
+  const current = timer();
   stopInterval();
-  state.remainingSeconds = state.totalSeconds;
-  state.elapsedSeconds = 0;
+  current.remainingSeconds = current.totalSeconds;
+  current.elapsedSeconds = 0;
   renderTimer();
   showToast("Timer reset");
 }
 
 function completeTimer() {
+  const current = timer();
   stopInterval();
-  state.remainingSeconds = 0;
-  state.elapsedSeconds = state.totalSeconds;
+  const completedSeconds = current.totalSeconds;
   playSound("complete");
-  addLog(state.totalSeconds, true);
+  addLog(completedSeconds, true);
+  current.remainingSeconds = current.totalSeconds;
+  current.elapsedSeconds = 0;
   renderTimer();
   showToast(`${state.mode === "focus" ? "Focus" : "Rest"} session complete`);
 }
 
 function stopAndLog() {
+  const current = timer();
   syncTime();
-  if (state.elapsedSeconds < 30) {
+  if (current.elapsedSeconds < 30) {
     showToast("Let the timer run a little longer first");
     return;
   }
-  const elapsed = state.elapsedSeconds;
+  const elapsed = current.elapsedSeconds;
   stopInterval();
   addLog(elapsed, false);
-  state.remainingSeconds = state.totalSeconds;
-  state.elapsedSeconds = 0;
+  current.remainingSeconds = current.totalSeconds;
+  current.elapsedSeconds = 0;
   renderTimer();
   showToast(`${formatDuration(elapsed)} added to your log`);
 }
 
 function addLog(seconds, completed) {
-  state.logs.unshift({
-    id: Date.now(),
+  addLogEntry({
+    id: createLogId(),
     date: new Date().toISOString().slice(0, 10),
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     activity: activityInput.value.trim() || (state.mode === "focus" ? "Untitled focus" : "Rest"),
@@ -175,8 +182,69 @@ function addLog(seconds, completed) {
     seconds,
     completed
   });
+}
+
+function addLogEntry(entry) {
+  state.logs.unshift(entry);
   saveLogs();
   renderLog();
+}
+
+function addManualLog() {
+  const activity = $("#manualActivity").value.trim();
+  const minutes = Number($("#manualMinutes").value);
+  const mode = $("#manualMode").value;
+  if (!activity || !Number.isFinite(minutes) || minutes < 1) return;
+  addLogEntry({
+    id: createLogId(),
+    date: new Date().toISOString().slice(0, 10),
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    activity,
+    mode,
+    seconds: minutes * 60,
+    completed: false,
+    manual: true
+  });
+  $("#manualLogForm").reset();
+  $("#manualMinutes").value = 30;
+  showToast(`${formatDuration(minutes * 60)} manually added`);
+}
+
+function createLogId() {
+  return window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function saveReceipt() {
+  const today = new Date().toISOString().slice(0, 10);
+  const todayLogs = state.logs.filter(log => log.date === today).reverse();
+  if (!todayLogs.length) {
+    showToast("There’s no time to save yet");
+    return;
+  }
+  const total = todayLogs.reduce((sum, log) => sum + log.seconds, 0);
+  const focusTotal = todayLogs.filter(log => log.mode === "focus").reduce((sum, log) => sum + log.seconds, 0);
+  const restTotal = todayLogs.filter(log => log.mode === "rest").reduce((sum, log) => sum + log.seconds, 0);
+  const lines = [
+    "TIMEWELL — DAILY TIME RECEIPT",
+    new Date().toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+    "================================",
+    "",
+    ...todayLogs.map(log => `${log.time}  ${log.mode.toUpperCase().padEnd(5)}  ${formatDuration(log.seconds).padStart(7)}  ${log.activity}${log.manual ? " (manual)" : ""}`),
+    "",
+    "--------------------------------",
+    `TOTAL LOGGED: ${formatDuration(total)}`,
+    `FOCUS TIME:   ${formatDuration(focusTotal)}`,
+    `REST TIME:    ${formatDuration(restTotal)}`,
+    "",
+    "Made with Timewell"
+  ];
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `timewell-receipt-${today}.txt`;
+  link.click();
+  URL.revokeObjectURL(url);
+  showToast("Today’s receipt saved");
 }
 
 function saveLogs() {
@@ -186,7 +254,13 @@ function saveLogs() {
 function renderLog() {
   const today = new Date().toISOString().slice(0, 10);
   const todayLogs = state.logs.filter(log => log.date === today);
-  $("#totalTime").textContent = formatDuration(todayLogs.reduce((sum, log) => sum + log.seconds, 0));
+  const totalSeconds = todayLogs.reduce((sum, log) => sum + log.seconds, 0);
+  const focusSeconds = todayLogs.filter(log => log.mode === "focus").reduce((sum, log) => sum + log.seconds, 0);
+  const restSeconds = todayLogs.filter(log => log.mode === "rest").reduce((sum, log) => sum + log.seconds, 0);
+  $("#totalTime").textContent = formatDuration(totalSeconds);
+  $("#focusTime").textContent = formatDuration(focusSeconds);
+  $("#restTime").textContent = formatDuration(restSeconds);
+  $("#sessionCount").textContent = `Total · ${todayLogs.length} ${todayLogs.length === 1 ? "session" : "sessions"}`;
   if (!todayLogs.length) {
     $("#logList").innerHTML = $("#emptyLogTemplate").innerHTML;
     return;
@@ -255,7 +329,7 @@ soundToggle.addEventListener("click", () => {
 $("#logList").addEventListener("click", event => {
   const button = event.target.closest(".delete-log");
   if (!button) return;
-  state.logs = state.logs.filter(log => log.id !== Number(button.dataset.id));
+  state.logs = state.logs.filter(log => String(log.id) !== button.dataset.id);
   saveLogs();
   renderLog();
 });
@@ -267,8 +341,17 @@ $("#clearLog").addEventListener("click", () => {
   renderLog();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.running) tick();
+  if (document.visibilityState === "visible" && timer().running) tick();
 });
+$("#manualLogButton").addEventListener("click", () => $("#manualDialog").showModal());
+$("#manualDialogClose").addEventListener("click", () => $("#manualDialog").close());
+$("#manualDialog").addEventListener("click", event => {
+  if (event.target === $("#manualDialog")) $("#manualDialog").close();
+});
+$("#manualLogForm").addEventListener("submit", event => {
+  addManualLog();
+});
+$("#saveReceiptButton").addEventListener("click", saveReceipt);
 
 soundToggle.classList.toggle("muted", !state.soundOn);
 renderPresets();

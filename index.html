@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#344734">
+  <title>Timewell — Focus Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Timewell home">
+        <span class="brand-mark"><span></span></span>
+        <span>timewell</span>
+      </a>
+      <div class="header-actions">
+        <button class="icon-button" id="soundToggle" type="button" aria-label="Toggle sounds" title="Toggle sounds">
+          <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4.5a4 4 0 0 1 0 5m2.8-7.8a7.5 7.5 0 0 1 0 10.6"/></svg>
+          <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M11 5 6 9H3v6h3l5 4v-6m4-3.5a4 4 0 0 1 .7 3.5m2.1-6.3a7.5 7.5 0 0 1 1 10.6"/></svg>
+        </button>
+        <button class="date-pill" id="clearLog" type="button">Clear log</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow"><span></span> Inspired by pomodoro tracker</div>
+      <h1>Track your<br><em>focus &amp; rest time</em></h1>
+      <p>Choose your window, name your intention, and let the rest wait.</p>
+    </section>
+
+    <section class="timer-card" aria-label="Timer">
+      <div class="mode-switch" role="tablist" aria-label="Timer mode">
+        <button class="mode-button active" data-mode="focus" role="tab" aria-selected="true">Focus</button>
+        <button class="mode-button" data-mode="rest" role="tab" aria-selected="false">Rest</button>
+      </div>
+
+      <div class="timer-content">
+        <div class="preset-row" id="presetRow" aria-label="Timer duration"></div>
+
+        <div class="timer-display" id="timerDisplay" aria-live="polite">30:00</div>
+        <div class="timer-status" id="timerStatus">Ready when you are</div>
+
+        <div class="progress-track" aria-hidden="true"><div id="progressBar"></div></div>
+
+        <label class="activity-field">
+          <span>What are you making time for?</span>
+          <input id="activityInput" type="text" maxlength="100" placeholder="e.g. Writing, client work — Brand 1" autocomplete="off">
+        </label>
+
+        <div class="timer-actions">
+          <button class="secondary-button" id="resetButton" type="button" aria-label="Reset timer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5.5 15A7 7 0 0 0 17 18l3-4M18.5 9A7 7 0 0 0 7 6L4 10"/></svg>
+          </button>
+          <button class="primary-button" id="startButton" type="button"><span>Start focus</span><span class="play-icon">▶</span></button>
+          <button class="secondary-button" id="logButton" type="button" aria-label="Stop and log elapsed time" title="Stop & log">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="log-section">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">Your rhythm</span>
+          <h2>Today’s time log</h2>
+        </div>
+        <div class="total-badge"><strong id="totalTime">0m</strong><span>logged today</span></div>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </section>
+  </main>
+
+  <template id="emptyLogTemplate">
+    <div class="empty-log">
+      <div class="empty-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+      </div>
+      <div><strong>Your day is unwritten.</strong><span>Completed and stopped sessions will appear here.</span></div>
+    </div>
+  </template>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
